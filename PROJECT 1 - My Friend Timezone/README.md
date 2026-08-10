@@ -2,6 +2,12 @@
 
 Worldly is a focused world-time dashboard for distributed teams. Select up to four cities, see their current local times, understand who is inside working hours, and scan the next 12 hours for a good meeting window.
 
+## Live site
+
+[Open Worldly](https://worldly-time-zones.amsmani1993.chatgpt.site)
+
+The hosted site is configured with **public access**, so visitors can use it without signing in to ChatGPT. This access policy is managed in the OpenAI Sites hosting settings; it is not controlled by application code in this repository.
+
 ## Highlights
 
 - Live clocks with dates, UTC offsets, and day differences
