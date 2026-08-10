@@ -296,7 +296,9 @@ export default function Home() {
                 <textarea rows={3} value={personDraft.notes} onChange={(event) => setPersonDraft((draft) => ({ ...draft, notes: event.target.value }))} placeholder="Ask about the launch, share the new proposal…" />
               </label>
               <div className="character-preview">
-                <Character name={personDraft.name || "New friend"} hour={personDraft.cityId ? hourAt(now, CITIES.find((city) => city.id === personDraft.cityId)?.zone ?? "UTC") : 12} />
+                <div className="character-preview-avatar">
+                  <Character name={personDraft.name || "New friend"} hour={personDraft.cityId ? hourAt(now, CITIES.find((city) => city.id === personDraft.cityId)?.zone ?? "UTC") : 12} />
+                </div>
                 <p><strong>Your character is automatic</strong><span>It stays recognizable whenever you use the same name.</span></p>
               </div>
               <button className="save-person-button" type="submit">{editingPersonId ? "Save changes" : "Add to my circle"}<span>→</span></button>
