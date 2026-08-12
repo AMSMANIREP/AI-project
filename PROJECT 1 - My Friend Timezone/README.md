@@ -15,6 +15,9 @@ The hosted site is configured with **public access**, so visitors can use it wit
 - 12-hour and 24-hour formats
 - Base-city switching for clearer relative dates
 - A shared-hours timeline and best-window suggestion
+- Memorable, automatically assigned characters for every person
+- Per-person location, local-time status, connection reason, and next-time notes
+- Device-local people and notes—no account or server database required
 - Saved preferences on the current device
 - Responsive, keyboard-friendly interface
 

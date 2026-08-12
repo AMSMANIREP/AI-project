@@ -11,6 +11,16 @@ type City = {
   color: string;
 };
 
+type Person = {
+  id: string;
+  name: string;
+  cityId: string;
+  reason: string;
+  notes: string;
+};
+
+type PersonDraft = Omit<Person, "id">;
+
 const CITIES: City[] = [
   { id: "bengaluru", city: "Bengaluru", country: "India", zone: "Asia/Kolkata", code: "BLR", color: "#ff6b4a" },
   { id: "san-francisco", city: "San Francisco", country: "United States", zone: "America/Los_Angeles", code: "SFO", color: "#8e7dff" },
@@ -32,6 +42,44 @@ const CITIES: City[] = [
 
 const DEFAULT_IDS = ["bengaluru", "san-francisco", "new-york", "london"];
 const HOUR_STEPS = Array.from({ length: 12 }, (_, index) => index);
+const EMPTY_PERSON: PersonDraft = { name: "", cityId: "", reason: "", notes: "" };
+const DEMO_PEOPLE: Person[] = [
+  { id: "demo-aisha", name: "Aisha Rahman", cityId: "london", reason: "Design partner for the Europe launch", notes: "Ask about the accessibility review and her Berlin trip." },
+  { id: "demo-mateo", name: "Mateo Silva", cityId: "sao-paulo", reason: "Customer research collaborator", notes: "Follow up on the LATAM interview themes." },
+  { id: "demo-claire", name: "Claire Morgan", cityId: "san-francisco", reason: "Product strategy and quarterly planning", notes: "Share the updated roadmap before the next catch-up." },
+];
+
+const SKIN_TONES = ["#754936", "#986148", "#bd7f5e", "#dda77f", "#efc5a2"];
+const HAIR_TONES = ["#29231f", "#493126", "#6b4631", "#1f3132", "#8a542e"];
+const OUTFIT_TONES = ["#ff765d", "#7769df", "#28a98e", "#df9c32", "#da6593"];
+
+function nameHash(name: string) {
+  return Array.from(name).reduce((total, character) => ((total << 5) - total + character.charCodeAt(0)) | 0, 7);
+}
+
+function Character({ name, hour }: { name: string; hour: number }) {
+  const hash = Math.abs(nameHash(name));
+  const night = hour < 6 || hour >= 21;
+  const style = {
+    "--skin": SKIN_TONES[hash % SKIN_TONES.length],
+    "--hair": HAIR_TONES[(hash >> 2) % HAIR_TONES.length],
+    "--outfit": OUTFIT_TONES[(hash >> 4) % OUTFIT_TONES.length],
+  } as React.CSSProperties;
+
+  return (
+    <div className={`character character-${hash % 4} ${night ? "is-night" : ""}`} style={style} aria-label={`${name}'s assigned character`}>
+      <span className="character-sky" aria-hidden="true">{night ? "☾" : "✦"}</span>
+      <span className="character-hair-back" />
+      <span className="character-neck" />
+      <span className="character-body" />
+      <span className="character-face">
+        <i className="eye eye-left" /><i className="eye eye-right" /><i className="character-smile" />
+        {hash % 3 === 0 && <i className="character-glasses" />}
+      </span>
+      <span className="character-hair-front" />
+    </div>
+  );
+}
 
 function partsAt(date: Date, zone: string) {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -83,12 +131,17 @@ export default function Home() {
   const [use24Hour, setUse24Hour] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [people, setPeople] = useState<Person[]>(DEMO_PEOPLE);
+  const [personFormOpen, setPersonFormOpen] = useState(false);
+  const [editingPersonId, setEditingPersonId] = useState<string | null>(null);
+  const [personDraft, setPersonDraft] = useState<PersonDraft>(EMPTY_PERSON);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000);
     const saved = window.localStorage.getItem("worldly-cities");
     const savedFormat = window.localStorage.getItem("worldly-format");
+    const savedPeople = window.localStorage.getItem("worldly-people");
     if (saved) {
       try {
         const values = JSON.parse(saved) as string[];
@@ -100,6 +153,14 @@ export default function Home() {
       }
     }
     if (savedFormat === "24") setUse24Hour(true);
+    if (savedPeople) {
+      try {
+        const values = JSON.parse(savedPeople) as Person[];
+        if (Array.isArray(values)) setPeople(values.filter((person) => person.name && CITIES.some((city) => city.id === person.cityId)));
+      } catch {
+        // Keep the example people if saved data is malformed.
+      }
+    }
     setHydrated(true);
     return () => window.clearInterval(timer);
   }, []);
@@ -108,7 +169,8 @@ export default function Home() {
     if (!hydrated) return;
     window.localStorage.setItem("worldly-cities", JSON.stringify(selectedIds));
     window.localStorage.setItem("worldly-format", use24Hour ? "24" : "12");
-  }, [hydrated, selectedIds, use24Hour]);
+    window.localStorage.setItem("worldly-people", JSON.stringify(people));
+  }, [hydrated, selectedIds, use24Hour, people]);
 
   const selected = selectedIds.map((id) => CITIES.find((city) => city.id === id)!).filter(Boolean);
   const home = selected[0];
@@ -149,6 +211,36 @@ export default function Home() {
     setSelectedIds((current) => [id, ...current.filter((value) => value !== id)]);
   }
 
+  function openPersonForm(person?: Person) {
+    if (person) {
+      setEditingPersonId(person.id);
+      setPersonDraft({ name: person.name, cityId: person.cityId, reason: person.reason, notes: person.notes });
+    } else {
+      setEditingPersonId(null);
+      setPersonDraft(EMPTY_PERSON);
+    }
+    setPersonFormOpen(true);
+  }
+
+  function savePerson(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!personDraft.name.trim() || !personDraft.cityId) return;
+    const cleanDraft = { ...personDraft, name: personDraft.name.trim(), reason: personDraft.reason.trim(), notes: personDraft.notes.trim() };
+    if (editingPersonId) {
+      setPeople((current) => current.map((person) => person.id === editingPersonId ? { ...person, ...cleanDraft } : person));
+    } else {
+      setPeople((current) => [...current, { id: `${Date.now()}-${nameHash(cleanDraft.name)}`, ...cleanDraft }]);
+      if (!selectedIds.includes(cleanDraft.cityId) && selectedIds.length < 4) setSelectedIds((current) => [...current, cleanDraft.cityId]);
+    }
+    setPersonFormOpen(false);
+    setEditingPersonId(null);
+    setPersonDraft(EMPTY_PERSON);
+  }
+
+  function removePerson(id: string) {
+    setPeople((current) => current.filter((person) => person.id !== id));
+  }
+
   return (
     <main>
       <header className="topbar">
@@ -161,16 +253,106 @@ export default function Home() {
             <button className={!use24Hour ? "active" : ""} onClick={() => setUse24Hour(false)}>12H</button>
             <button className={use24Hour ? "active" : ""} onClick={() => setUse24Hour(true)}>24H</button>
           </div>
-          <button className="add-button" onClick={() => setPickerOpen((open) => !open)} aria-expanded={pickerOpen}>
-            <span aria-hidden="true">+</span> Add place
+          <button className="add-button" onClick={() => openPersonForm()} aria-expanded={personFormOpen}>
+            <span aria-hidden="true">+</span> Add person
           </button>
         </div>
       </header>
 
       <section className="hero" id="top">
-        <p className="eyebrow"><span /> Your team, in sync</p>
-        <h1>Time zones, without<br />the <em>mental math.</em></h1>
-        <p className="intro">A calm view of everyone’s day—so you can choose better moments to meet, message, and make progress together.</p>
+        <p className="eyebrow"><span /> People, places, perfectly timed</p>
+        <h1>Remember the person.<br />Respect <em>their time.</em></h1>
+        <p className="intro">Give every global connection a face, a local time, and the context you need for a more thoughtful next conversation.</p>
+      </section>
+
+      {personFormOpen && (
+        <div className="person-dialog-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setPersonFormOpen(false)}>
+          <section className="person-dialog" role="dialog" aria-modal="true" aria-labelledby="person-dialog-title">
+            <div className="picker-heading">
+              <div>
+                <p className="section-kicker">Your global circle</p>
+                <h2 id="person-dialog-title">{editingPersonId ? "Update this person" : "Add someone memorable"}</h2>
+              </div>
+              <button className="close-button" onClick={() => setPersonFormOpen(false)} aria-label="Close person form">×</button>
+            </div>
+            <form className="person-form" onSubmit={savePerson}>
+              <label className="form-field">
+                <span>Their name <b>Required</b></span>
+                <input autoFocus required value={personDraft.name} onChange={(event) => setPersonDraft((draft) => ({ ...draft, name: event.target.value }))} placeholder="e.g. Maya Chen" />
+              </label>
+              <label className="form-field">
+                <span>Where are they? <b>Required</b></span>
+                <select required value={personDraft.cityId} onChange={(event) => setPersonDraft((draft) => ({ ...draft, cityId: event.target.value }))}>
+                  <option value="">Choose a location…</option>
+                  {CITIES.map((city) => <option key={city.id} value={city.id}>{city.city}, {city.country}</option>)}
+                </select>
+              </label>
+              <label className="form-field form-field-wide">
+                <span>Why do you connect?</span>
+                <input value={personDraft.reason} onChange={(event) => setPersonDraft((draft) => ({ ...draft, reason: event.target.value }))} placeholder="Project partner, customer, mentor…" />
+              </label>
+              <label className="form-field form-field-wide">
+                <span>Remember for next time</span>
+                <textarea rows={3} value={personDraft.notes} onChange={(event) => setPersonDraft((draft) => ({ ...draft, notes: event.target.value }))} placeholder="Ask about the launch, share the new proposal…" />
+              </label>
+              <div className="character-preview">
+                <div className="character-preview-avatar">
+                  <Character name={personDraft.name || "New friend"} hour={personDraft.cityId ? hourAt(now, CITIES.find((city) => city.id === personDraft.cityId)?.zone ?? "UTC") : 12} />
+                </div>
+                <p><strong>Your character is automatic</strong><span>It stays recognizable whenever you use the same name.</span></p>
+              </div>
+              <button className="save-person-button" type="submit">{editingPersonId ? "Save changes" : "Add to my circle"}<span>→</span></button>
+            </form>
+          </section>
+        </div>
+      )}
+
+      <section className="people-section" aria-labelledby="people-heading">
+        <div className="section-heading people-heading">
+          <div>
+            <p className="section-kicker">The people behind the clocks</p>
+            <h2 id="people-heading">My global circle</h2>
+          </div>
+          <button className="text-button" onClick={() => openPersonForm()}><span>+</span> Add someone</button>
+        </div>
+
+        {people.length ? (
+          <div className="people-grid">
+            {people.map((person) => {
+              const city = CITIES.find((item) => item.id === person.cityId)!;
+              const hour = hourAt(now, city.zone);
+              const time = new Intl.DateTimeFormat("en-US", { timeZone: city.zone, hour: "numeric", minute: "2-digit", hour12: !use24Hour }).format(now);
+              const state = hour >= 9 && hour < 18 ? "available" : hour >= 6 && hour < 9 ? "early" : hour >= 18 && hour < 22 ? "evening" : "offline";
+              return (
+                <article className={`person-card person-${state}`} key={person.id} style={{ "--accent": city.color } as React.CSSProperties}>
+                  <div className="person-visual">
+                    <Character name={person.name} hour={hour} />
+                    <div className="person-local-time"><span>{time}</span><small>{workingLabel(hour)}</small></div>
+                  </div>
+                  <div className="person-info">
+                    <div className="person-title">
+                      <div><p>{city.code} · {getOffset(now, city.zone)}</p><h3>{person.name}</h3><span>{city.city}, {city.country}</span></div>
+                      <div className="person-actions">
+                        <button onClick={() => openPersonForm(person)} aria-label={`Edit ${person.name}`}>Edit</button>
+                        <button onClick={() => removePerson(person.id)} aria-label={`Remove ${person.name}`}>×</button>
+                      </div>
+                    </div>
+                    {person.reason && <div className="memory-row"><small>WHY WE CONNECT</small><p>{person.reason}</p></div>}
+                    {person.notes && <div className="memory-row note-row"><small>NEXT TIME</small><p>{person.notes}</p></div>}
+                  </div>
+                  <div className="person-state"><i /><span>{state === "available" ? "Good time to connect" : state === "early" ? "Their day is starting" : state === "evening" ? "Winding down" : "Let them rest"}</span></div>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <button className="people-empty" onClick={() => openPersonForm()}>
+            <span className="empty-faces"><i /><i /><i /></span>
+            <strong>Your circle is waiting</strong>
+            <small>Add someone to see their local time and remember what matters.</small>
+          </button>
+        )}
+        <p className="local-note">Saved privately on this device · no account required</p>
       </section>
 
       {pickerOpen && (
@@ -208,7 +390,10 @@ export default function Home() {
             <p className="section-kicker">Live around the world</p>
             <h2 id="clock-heading">Right now</h2>
           </div>
-          <p>Updates every second <span className="live-dot" /></p>
+          <div className="section-actions">
+            <p>Updates every second <span className="live-dot" /></p>
+            <button className="text-button compact" onClick={() => setPickerOpen((open) => !open)}>Manage places</button>
+          </div>
         </div>
 
         <div className={`clock-grid count-${selected.length}`}>

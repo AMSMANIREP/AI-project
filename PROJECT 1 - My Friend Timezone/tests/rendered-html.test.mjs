@@ -21,7 +21,9 @@ test("server-renders the Worldly experience", async () => {
 
   const html = await response.text();
   assert.match(html, /<title>Worldly/);
-  assert.match(html, /Time zones, without/);
+  assert.match(html, /Remember the person/);
+  assert.match(html, /My global circle/);
+  assert.match(html, /WHY WE CONNECT/);
   assert.match(html, /Find the overlap/);
   assert.match(html, /Bengaluru/);
   assert.doesNotMatch(html, /codex-preview|react-loading-skeleton|Your site is taking shape/i);
